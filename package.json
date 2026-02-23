@@ -1,13 +1,22 @@
 {
   "name": "soilsense-ai",
   "version": "1.0.0",
-  "description": "Interactive AI-powered soil condition prediction chatbot",
+  "description": "Interactive AI-powered soil condition prediction chatbot (English + Hindi)",
   "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js"
   },
-  "keywords": ["soil", "agriculture", "ai", "chatbot", "gemini"],
+  "keywords": [
+    "soil",
+    "agriculture",
+    "ai",
+    "chatbot",
+    "gemini"
+  ],
   "author": "",
   "license": "MIT",
   "dependencies": {

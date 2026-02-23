@@ -43,13 +43,16 @@
    Reset & Base
    =========================== */
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-html, body {
+html,
+body {
   height: 100%;
   font-family: var(--font-family);
   background: var(--bg-primary);
@@ -117,8 +120,17 @@ html, body {
 }
 
 @keyframes pulse-glow {
-  0%, 100% { filter: drop-shadow(0 0 4px rgba(74, 222, 128, 0.3)); transform: scale(1); }
-  50% { filter: drop-shadow(0 0 12px rgba(74, 222, 128, 0.6)); transform: scale(1.05); }
+
+  0%,
+  100% {
+    filter: drop-shadow(0 0 4px rgba(74, 222, 128, 0.3));
+    transform: scale(1);
+  }
+
+  50% {
+    filter: drop-shadow(0 0 12px rgba(74, 222, 128, 0.6));
+    transform: scale(1.05);
+  }
 }
 
 .logo h1 {
@@ -205,8 +217,15 @@ html, body {
 }
 
 @keyframes message-in {
-  from { opacity: 0; transform: translateY(16px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .message.bot {
@@ -273,8 +292,15 @@ html, body {
 }
 
 @keyframes options-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .option-btn {
@@ -364,12 +390,27 @@ html, body {
   animation: typing-dot 1.4s ease-in-out infinite;
 }
 
-.typing-bubble span:nth-child(2) { animation-delay: 0.2s; }
-.typing-bubble span:nth-child(3) { animation-delay: 0.4s; }
+.typing-bubble span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.typing-bubble span:nth-child(3) {
+  animation-delay: 0.4s;
+}
 
 @keyframes typing-dot {
-  0%, 60%, 100% { transform: scale(0.6); opacity: 0.4; }
-  30% { transform: scale(1); opacity: 1; }
+
+  0%,
+  60%,
+  100% {
+    transform: scale(0.6);
+    opacity: 0.4;
+  }
+
+  30% {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
 .typing-text {
@@ -394,8 +435,15 @@ html, body {
 }
 
 @keyframes results-in {
-  from { opacity: 0; transform: translateY(20px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .result-header {
@@ -553,9 +601,17 @@ html, body {
   position: relative;
 }
 
-.bar-fill.nitrogen { background: linear-gradient(90deg, #22c55e, #4ade80); }
-.bar-fill.phosphorus { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
-.bar-fill.potassium { background: linear-gradient(90deg, #8b5cf6, #a78bfa); }
+.bar-fill.nitrogen {
+  background: linear-gradient(90deg, #22c55e, #4ade80);
+}
+
+.bar-fill.phosphorus {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.bar-fill.potassium {
+  background: linear-gradient(90deg, #8b5cf6, #a78bfa);
+}
 
 .nutrient-value {
   font-size: 13px;
@@ -626,9 +682,17 @@ html, body {
   margin-top: 2px;
 }
 
-.risk-badge-card.low .risk-value { color: var(--accent-green); }
-.risk-badge-card.medium .risk-value { color: var(--accent-amber); }
-.risk-badge-card.high .risk-value { color: var(--accent-red); }
+.risk-badge-card.low .risk-value {
+  color: var(--accent-green);
+}
+
+.risk-badge-card.medium .risk-value {
+  color: var(--accent-amber);
+}
+
+.risk-badge-card.high .risk-value {
+  color: var(--accent-red);
+}
 
 .risk-value-hi {
   font-family: var(--font-hindi);
@@ -638,9 +702,17 @@ html, body {
   opacity: 0.85;
 }
 
-.risk-badge-card.low .risk-value-hi { color: var(--accent-emerald); }
-.risk-badge-card.medium .risk-value-hi { color: var(--accent-amber); }
-.risk-badge-card.high .risk-value-hi { color: var(--accent-red); }
+.risk-badge-card.low .risk-value-hi {
+  color: var(--accent-emerald);
+}
+
+.risk-badge-card.medium .risk-value-hi {
+  color: var(--accent-amber);
+}
+
+.risk-badge-card.high .risk-value-hi {
+  color: var(--accent-red);
+}
 
 /* Crop Tags */
 .crop-tags {
@@ -773,6 +845,56 @@ html, body {
   content: '🗓️ ';
 }
 
+/* Download Button */
+.download-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(74, 222, 128, 0.1);
+  text-align: center;
+}
+
+.download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--gradient-primary);
+  color: #fff;
+  border: none;
+  padding: 14px 28px;
+  border-radius: var(--radius-full);
+  font-size: 14px;
+  font-weight: 600;
+  font-family: var(--font-hindi);
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 16px rgba(34, 197, 94, 0.3);
+}
+
+.download-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 24px rgba(34, 197, 94, 0.4);
+}
+
+.download-btn:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.download-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+  transform: none;
+}
+
+.download-btn svg {
+  flex-shrink: 0;
+}
+
+.download-hi {
+  font-size: 11.5px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
 /* Loading shimmer */
 .loading-shimmer {
   background: linear-gradient(90deg, var(--bg-tertiary) 25%, var(--bg-glass) 50%, var(--bg-tertiary) 75%);
@@ -783,13 +905,26 @@ html, body {
   margin-bottom: 8px;
 }
 
-.loading-shimmer.wide { width: 90%; }
-.loading-shimmer.medium { width: 65%; }
-.loading-shimmer.short { width: 40%; }
+.loading-shimmer.wide {
+  width: 90%;
+}
+
+.loading-shimmer.medium {
+  width: 65%;
+}
+
+.loading-shimmer.short {
+  width: 40%;
+}
 
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
 }
 
 /* ===========================
