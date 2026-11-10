@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0
+
+Rule values unchanged (rules version 1.1.0).
+
+### Added
+- "I have a Soil Health Card" panel and `POST /api/shc`: farmer types measured pH, EC, OC, N, P, K;
+  the app shows ICAR ratings from the measured values (engine/shcRatings.js) and compares them with
+  the SoilSense estimate. With consent, the anonymous comparison is stored for validation.
+- Feedback panel and `POST /api/feedback`: System Usability Scale (10 items, EN + draft HI) and a
+  5-question comprehension quiz, time on task; anonymous, consent required. `GET /api/export/:kind`
+  (CSV, needs `x-admin-token` = ADMIN_TOKEN).
+- `scripts/validate.js` + `engine/metrics.js`: validation against measured soil tests (confusion
+  matrix, accuracy, precision/recall, Cohen's and weighted kappa, quantity/allocation disagreement,
+  pH-in-range, N/P/K class agreement). Template in `templates/`, guide in `docs/VALIDATION.md`.
+- 9 more tests (38 in total).
+
 ## 1.1.0 — revision for manuscript 1993435
 
 Rule outputs (soil class, pH range, N/P/K indices, erosion score/class, water retention, crops)

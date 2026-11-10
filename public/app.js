@@ -10,6 +10,7 @@ let questions = [];
 let currentQuestionIndex = 0;
 let answers = {};
 let lastReportData = null; // stores prediction + geminiAnalysis for PDF
+let sessionStart = Date.now(); // used to report time-on-task in the feedback form
 
 // DOM Elements
 const chatMessages = document.getElementById('chatMessages');
@@ -391,6 +392,7 @@ function renderResults(rawPrediction, rawGeminiAnalysis, geminiSuccess) {
   `;
 
   chatMessages.appendChild(resultsDiv);
+  if (typeof renderExtras === 'function') renderExtras(resultsDiv, rawPrediction);
   scrollToBottom();
 
   // Animate nutrient bars after render
@@ -696,6 +698,7 @@ restartBtn.addEventListener('click', () => {
   chatMessages.innerHTML = '';
   currentQuestionIndex = 0;
   answers = {};
+  sessionStart = Date.now();
   init();
 });
 

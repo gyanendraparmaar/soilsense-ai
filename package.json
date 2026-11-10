@@ -1,6 +1,6 @@
 {
   "name": "soilsense-ai",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Bilingual (English + Hindi) rule-based soil screening prototype with a checked Gemini language layer",
   "main": "server.js",
   "engines": {
@@ -12,7 +12,8 @@
     "test": "node --test test/*.test.js",
     "coverage": "node --test --experimental-test-coverage --test-coverage-exclude=test/** test/*.test.js",
     "scenarios": "node scripts/run-scenarios.js",
-    "rules": "node scripts/export-rules.js"
+    "rules": "node scripts/export-rules.js",
+    "validate": "node scripts/validate.js"
   },
   "keywords": [
     "soil",

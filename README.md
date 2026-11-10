@@ -1,4 +1,4 @@
-# SoilSense AI (v1.1.0)
+# SoilSense AI (v1.2.0)
 
 A bilingual (English + Hindi) **soil screening prototype** for small and marginal farmers.
 The user answers five questions (terrain, slope, elevation, annual rainfall, vegetation cover).
@@ -46,10 +46,11 @@ time; check Google's model and deprecation pages before deployment.
 ## Reproduce the results in the paper
 
 ```bash
-npm test            # 29 verification tests (rules, boundaries, metamorphic relations, API, AI-output guards)
+npm test            # 38 tests (rules, boundaries, metamorphic relations, API, AI-output guards)
 npm run coverage    # same tests with line/branch coverage
 npm run scenarios   # writes artifacts/model-scenario-analysis.csv (576 rows), model-scenario-summary.json, sample-run-output.json
 npm run rules       # regenerates docs/RULES.md from the code
+npm run validate -- records.csv   # validation against measured soil tests (docs/VALIDATION.md)
 ```
 
 ## API
@@ -60,6 +61,13 @@ npm run rules       # regenerates docs/RULES.md from the code
 returns `prediction` (rule output, `rulesVersion`, `soilRuleId`, `caveats`), `geminiAnalysis`,
 `geminiSuccess`, `geminiStatus` (`ok` | `no_api_key` | `api_error` | `invalid_json` | `failed_checks`)
 and `geminiModel`. Missing or unknown values return HTTP 400 with details.
+
+## Optional panels (v1.2.0)
+
+- **Soil Health Card**: measured values replace the estimates; ICAR ratings in `engine/shcRatings.js`.
+- **Feedback**: SUS + comprehension quiz for pilot studies. Records are anonymous JSON lines in
+  `DATA_DIR` (default `./data`; use a persistent disk in production). Export with
+  `curl -H "x-admin-token: $ADMIN_TOKEN" https://<host>/api/export/feedback`.
 
 ## Safeguards in the language layer
 

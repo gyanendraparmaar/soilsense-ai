@@ -987,3 +987,15 @@ body {
   padding: 6px 8px;
   margin-bottom: 10px;
 }
+
+/* v1.2.0 — Soil Health Card and feedback panels */
+.extra-panel summary { cursor: pointer; padding: 4px 0; }
+.extra-form { display: grid; gap: 8px; margin-top: 8px; }
+.extra-form label { display: grid; gap: 3px; font-size: 0.9em; }
+.extra-form input[type="text"], .extra-form input:not([type]) { padding: 8px; border-radius: 8px; border: 1px solid #4b5563; background: rgba(0,0,0,0.2); color: inherit; }
+.extra-form .consent { display: flex; gap: 6px; align-items: flex-start; }
+.sus-item { border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 6px 8px; }
+.sus-item label { display: inline-flex; gap: 4px; margin-right: 8px; }
+.shc-table { width: 100%; border-collapse: collapse; font-size: 0.9em; margin: 8px 0; }
+.shc-table td, .shc-table th { border: 1px solid rgba(255,255,255,0.15); padding: 4px 6px; text-align: left; }
+.error-text { color: #fca5a5; }

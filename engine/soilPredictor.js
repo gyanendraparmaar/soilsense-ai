@@ -13,7 +13,7 @@
  * Bilingual: English + Hindi (हिन्दी)
  */
 
-const RULES_VERSION = '1.1.0';
+const RULES_VERSION = '1.1.0'; // rule values unchanged in app v1.2.0
 
 // ---------------------------------------------------------------------------
 // 1. Input domain (the only accepted values). Thresholds are shown to users.
