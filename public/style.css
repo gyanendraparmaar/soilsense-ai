@@ -972,3 +972,18 @@ body {
     font-size: 22px;
   }
 }
+/* v1.1.0 — screening notice and relative-index note */
+.caveat-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.caveat-box h3 { color: #991b1b; }
+.index-note {
+  font-size: 0.85em;
+  background: #fffbeb;
+  border-left: 3px solid #f59e0b;
+  padding: 6px 8px;
+  margin-bottom: 10px;
+}

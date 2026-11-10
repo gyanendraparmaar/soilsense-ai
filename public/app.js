@@ -166,9 +166,30 @@ async function getPrediction() {
 // Results Rendering (Bilingual & Farmer-Friendly)
 // =====================================
 
-function renderResults(prediction, geminiAnalysis, geminiSuccess) {
-  // Store data for PDF generation
-  lastReportData = { prediction, geminiAnalysis, geminiSuccess };
+// Escape text before it is put into innerHTML (AI text is never trusted as HTML)
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// Deep-copy an object with every string escaped
+function escapeDeep(value) {
+  if (typeof value === 'string') return escapeHtml(value);
+  if (Array.isArray(value)) return value.map(escapeDeep);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const k of Object.keys(value)) out[k] = escapeDeep(value[k]);
+    return out;
+  }
+  return value;
+}
+
+function renderResults(rawPrediction, rawGeminiAnalysis, geminiSuccess) {
+  // Store raw data for PDF generation (jsPDF writes plain text, not HTML)
+  lastReportData = { prediction: rawPrediction, geminiAnalysis: rawGeminiAnalysis, geminiSuccess };
+  const prediction = escapeDeep(rawPrediction);
+  const geminiAnalysis = escapeDeep(rawGeminiAnalysis || {});
 
   const resultsDiv = document.createElement('div');
   resultsDiv.className = 'message bot';
@@ -226,7 +247,19 @@ function renderResults(prediction, geminiAnalysis, geminiSuccess) {
             <h2>Soil Analysis Report</h2>
             <span class="result-header-hi">मिट्टी जाँच रिपोर्ट</span>
           </div>
-          ${geminiSuccess ? '<span class="gemini-badge">✨ Gemini AI</span>' : ''}
+          ${geminiSuccess ? '<span class="gemini-badge">✨ Gemini AI (checked)</span>' : '<span class="gemini-badge">📋 Standard advice</span>'}
+        </div>
+
+        <!-- Screening notice and caveats (always shown) -->
+        <div class="result-section caveat-box" role="note">
+          <h3>⚠️ Please read / कृपया ध्यान दें</h3>
+          <ul class="tips-list">
+            ${(prediction.caveats || []).map(c => `
+              <li>
+                <div>${c.en}</div>
+                <div class="hindi-text">${c.hi}</div>
+              </li>`).join('')}
+          </ul>
         </div>
 
         <!-- Soil Type -->
@@ -240,7 +273,7 @@ function renderResults(prediction, geminiAnalysis, geminiSuccess) {
         <!-- AI Analysis -->
         ${ga.detailedAnalysis ? `
         <div class="result-section">
-          <h3>🤖 AI Analysis / AI विश्लेषण</h3>
+          <h3>🤖 ${geminiSuccess ? 'AI Analysis / AI विश्लेषण' : 'Analysis / विश्लेषण'}</h3>
           <p>${ga.detailedAnalysis}</p>
           ${ga.detailedAnalysisHi ? `<p class="hindi-text">${ga.detailedAnalysisHi}</p>` : ''}
         </div>
@@ -260,7 +293,8 @@ function renderResults(prediction, geminiAnalysis, geminiSuccess) {
 
         <!-- Nutrients -->
         <div class="result-section">
-          <h3>🧪 Nutrient Levels (N-P-K) / पोषक तत्व</h3>
+          <h3>🧪 Relative Nutrient Index (N-P-K) / पोषक तत्व सूचकांक</h3>
+          <p class="index-note"><strong>Relative index, not a lab value. Not %. Not kg/ha. Do not use for fertilizer doses.</strong><br><span class="hindi-text">यह सापेक्ष सूचकांक है, लैब की माप नहीं। प्रतिशत या किलो/हेक्टेयर नहीं। इससे खाद की मात्रा तय न करें।</span></p>
           ${ga.nutrientInsights ? `<p style="margin-bottom:8px;">${ga.nutrientInsights}</p>` : ''}
           ${ga.nutrientInsightsHi ? `<p class="hindi-text" style="margin-bottom:10px;">${ga.nutrientInsightsHi}</p>` : ''}
           <div class="nutrient-bars">
@@ -269,7 +303,7 @@ function renderResults(prediction, geminiAnalysis, geminiSuccess) {
               <div class="bar-track">
                 <div class="bar-fill nitrogen" style="width: 0%" data-target="${prediction.nutrients.nitrogen}"></div>
               </div>
-              <span class="nutrient-value">${prediction.nutrients.nitrogen}%</span>
+              <span class="nutrient-value">${prediction.nutrients.nitrogen}/100</span>
               <span class="nutrient-level-hi">${prediction.nutrients.nitrogenLabel ? prediction.nutrients.nitrogenLabel.hi : ''}</span>
             </div>
             <div class="nutrient-bar">
@@ -277,7 +311,7 @@ function renderResults(prediction, geminiAnalysis, geminiSuccess) {
               <div class="bar-track">
                 <div class="bar-fill phosphorus" style="width: 0%" data-target="${prediction.nutrients.phosphorus}"></div>
               </div>
-              <span class="nutrient-value">${prediction.nutrients.phosphorus}%</span>
+              <span class="nutrient-value">${prediction.nutrients.phosphorus}/100</span>
               <span class="nutrient-level-hi">${prediction.nutrients.phosphorusLabel ? prediction.nutrients.phosphorusLabel.hi : ''}</span>
             </div>
             <div class="nutrient-bar">
@@ -285,7 +319,7 @@ function renderResults(prediction, geminiAnalysis, geminiSuccess) {
               <div class="bar-track">
                 <div class="bar-fill potassium" style="width: 0%" data-target="${prediction.nutrients.potassium}"></div>
               </div>
-              <span class="nutrient-value">${prediction.nutrients.potassium}%</span>
+              <span class="nutrient-value">${prediction.nutrients.potassium}/100</span>
               <span class="nutrient-level-hi">${prediction.nutrients.potassiumLabel ? prediction.nutrients.potassiumLabel.hi : ''}</span>
             </div>
           </div>
@@ -435,8 +469,22 @@ function downloadReport() {
     doc.text('Soil Analysis Report', pageWidth / 2, 18, { align: 'center' });
     doc.setFontSize(7);
     doc.setTextColor(187, 247, 208);
-    doc.text('Date: ' + dateStr + (geminiSuccess ? '  |  Powered by Gemini AI' : ''), pageWidth / 2, 23, { align: 'center' });
+    doc.text('Date: ' + dateStr + (geminiSuccess ? '  |  Text by Gemini AI (checked)' : '  |  Standard advice'), pageWidth / 2, 23, { align: 'center' });
     y = 35;
+
+    // ====== SCREENING NOTICE ======
+    const noticeLines = (p.caveats || []).flatMap(c => doc.splitTextToSize('- ' + c.en, contentWidth - 10));
+    const noticeH = noticeLines.length * 3.6 + 8;
+    doc.setFillColor(254, 242, 242);
+    doc.roundedRect(margin, y, contentWidth, noticeH, 2, 2, 'F');
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(153, 27, 27);
+    doc.text('SCREENING ESTIMATE - NOT A LABORATORY SOIL TEST', margin + 5, y + 4.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(51, 51, 51);
+    doc.text(noticeLines, margin + 5, y + 8.5);
+    y += noticeH + 4;
 
     // ====== SOIL TYPE ======
     doc.setFillColor(240, 253, 244);
@@ -456,7 +504,7 @@ function downloadReport() {
 
     // ====== AI ANALYSIS ======
     if (ga.detailedAnalysis) {
-      sectionHeading('AI ANALYSIS');
+      sectionHeading(geminiSuccess ? 'AI ANALYSIS' : 'ANALYSIS');
       bodyText(ga.detailedAnalysis);
     }
 
@@ -474,7 +522,7 @@ function downloadReport() {
     y += 8;
 
     // ====== NUTRIENTS ======
-    sectionHeading('NUTRIENTS (N-P-K)');
+    sectionHeading('RELATIVE NUTRIENT INDEX (N-P-K) - NOT %, NOT KG/HA');
     if (ga.nutrientInsights) bodyText(ga.nutrientInsights);
 
     const nutrients = [
@@ -502,7 +550,7 @@ function downloadReport() {
       doc.setFont('helvetica', 'bold');
       const lvl = n.val >= 70 ? 'High' : n.val >= 40 ? 'Medium' : 'Low';
       doc.setTextColor(...n.fill);
-      doc.text(n.val + '% (' + lvl + ')', margin + contentWidth - 27, y + 3);
+      doc.text(n.val + '/100 (' + lvl + ')', margin + contentWidth - 27, y + 3);
       y += 8;
     });
     y += 2;

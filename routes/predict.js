@@ -5,7 +5,7 @@
 const express = require('express');
 const router = express.Router();
 const { questions } = require('../engine/questionFlow');
-const { predictSoil } = require('../engine/soilPredictor');
+const { predictSoil, validateAnswers, RULES_VERSION } = require('../engine/soilPredictor');
 const { enrichWithGemini } = require('../engine/geminiService');
 
 // GET /api/questions — returns the question flow
@@ -13,33 +13,31 @@ router.get('/questions', (req, res) => {
     res.json({ success: true, questions });
 });
 
-// POST /api/predict — accepts answers, returns prediction + Gemini analysis
+// POST /api/predict — accepts answers, returns prediction + checked AI analysis
 router.post('/predict', async (req, res) => {
     try {
-        const { answers } = req.body;
+        const answers = req.body && req.body.answers;
 
-        // Validate required fields
-        const requiredFields = ['terrain', 'slope', 'elevation', 'rainfall', 'vegetation'];
-        const missing = requiredFields.filter(f => !answers || !answers[f]);
-
-        if (missing.length > 0) {
-            return res.status(400).json({
-                success: false,
-                error: `Missing required fields: ${missing.join(', ')}`
-            });
+        // Validate: every field present and inside the allowed categories
+        const check = validateAnswers(answers);
+        if (!check.valid) {
+            return res.status(400).json({ success: false, error: 'Invalid input', details: check.errors });
         }
 
-        // Step 1: Rule-based prediction
+        // Step 1: Rule-based prediction (deterministic)
         const prediction = predictSoil(answers);
 
-        // Step 2: Enrich with Gemini AI
-        const geminiResult = await enrichWithGemini(prediction);
+        // Step 2: Language layer (Gemini) with output checks; falls back to fixed text
+        const g = await enrichWithGemini(prediction);
 
         res.json({
             success: true,
+            rulesVersion: RULES_VERSION,
             prediction,
-            geminiAnalysis: geminiResult.analysis,
-            geminiSuccess: geminiResult.success
+            geminiAnalysis: g.analysis,
+            geminiSuccess: g.success,
+            geminiStatus: g.status,
+            geminiModel: g.model
         });
     } catch (error) {
         console.error('Prediction error:', error);

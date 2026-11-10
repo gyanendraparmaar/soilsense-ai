@@ -1,14 +1,18 @@
 {
   "name": "soilsense-ai",
-  "version": "1.0.0",
-  "description": "Interactive AI-powered soil condition prediction chatbot (English + Hindi)",
+  "version": "1.1.0",
+  "description": "Bilingual (English + Hindi) rule-based soil screening prototype with a checked Gemini language layer",
   "main": "server.js",
   "engines": {
     "node": ">=18"
   },
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "node --test test/*.test.js",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-exclude=test/** test/*.test.js",
+    "scenarios": "node scripts/run-scenarios.js",
+    "rules": "node scripts/export-rules.js"
   },
   "keywords": [
     "soil",
@@ -24,5 +28,8 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2"
+  },
+  "overrides": {
+    "qs": "^6.16.2"
   }
 }
