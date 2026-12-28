@@ -1,0 +1,159 @@
+{
+  "input": {
+    "terrain": "plain",
+    "slope": "flat",
+    "elevation": "low",
+    "rainfall": "moderate",
+    "vegetation": "dense"
+  },
+  "prediction": {
+    "rulesVersion": "1.1.0",
+    "soilRuleId": "R9",
+    "soilType": "Alluvial",
+    "soilTypeHi": "जलोढ़ मिट्टी",
+    "soilDescription": "Alluvial soil formed by river deposits, generally suited to a wide range of crops.",
+    "soilDescriptionHi": "नदियों द्वारा लाई गई जलोढ़ मिट्टी। कई तरह की फसलों के लिए अच्छी है।",
+    "pH": {
+      "min": 6.5,
+      "max": 7.5,
+      "label": "Neutral to Slightly Alkaline",
+      "labelHi": "सामान्य से हल्की क्षारीय"
+    },
+    "nutrients": {
+      "scale": "relative screening index 0-100 (not %, not kg/ha)",
+      "nitrogen": 90,
+      "nitrogenLabel": {
+        "en": "High",
+        "hi": "अधिक"
+      },
+      "phosphorus": 70,
+      "phosphorusLabel": {
+        "en": "High",
+        "hi": "अधिक"
+      },
+      "potassium": 70,
+      "potassiumLabel": {
+        "en": "High",
+        "hi": "अधिक"
+      }
+    },
+    "erosionRisk": "Low",
+    "erosionRiskHi": "कम",
+    "erosionScore": 10,
+    "waterRetention": "High",
+    "waterRetentionHi": "अच्छी (पानी रोकती है)",
+    "recommendedCrops": [
+      "Rice",
+      "Wheat",
+      "Sugarcane",
+      "Maize",
+      "Pulses",
+      "Vegetables"
+    ],
+    "recommendedCropsBilingual": [
+      {
+        "en": "Rice",
+        "hi": "धान/चावल"
+      },
+      {
+        "en": "Wheat",
+        "hi": "गेहूँ"
+      },
+      {
+        "en": "Sugarcane",
+        "hi": "गन्ना"
+      },
+      {
+        "en": "Maize",
+        "hi": "मक्का"
+      },
+      {
+        "en": "Pulses",
+        "hi": "दालें"
+      },
+      {
+        "en": "Vegetables",
+        "hi": "सब्ज़ियाँ"
+      }
+    ],
+    "caveats": [
+      {
+        "en": "This is a screening estimate from five answers. It is not a laboratory soil test. Get a Soil Health Card test (or ask your KVK) before you apply fertilizer, lime or gypsum.",
+        "hi": "यह पाँच सवालों के जवाब से बना अनुमान है, लैब की मिट्टी जाँच नहीं। खाद, चूना या जिप्सम डालने से पहले मृदा स्वास्थ्य कार्ड जाँच करवाएँ या अपने कृषि विज्ञान केंद्र (KVK) से पूछें।"
+      },
+      {
+        "en": "N, P and K values are relative indices on a 0–100 scale. They are not percentages and not kg/ha. Do not use them to decide fertilizer doses.",
+        "hi": "N, P, K के अंक 0–100 के सापेक्ष सूचकांक हैं। ये प्रतिशत या किलो/हेक्टेयर नहीं हैं। इनसे खाद की मात्रा तय न करें।"
+      },
+      {
+        "en": "Most Indian soils test low in available nitrogen. Do not reduce nitrogen fertilizer because this index shows Medium or High.",
+        "hi": "भारत की ज़्यादातर मिट्टियों में उपलब्ध नाइट्रोजन कम पाई जाती है। सूचकांक मध्यम या अधिक दिखे, तब भी इस आधार पर नाइट्रोजन खाद कम न करें।"
+      },
+      {
+        "en": "On plains, alluvial soil depends on river deposits, not on rainfall alone. Confirm the soil type with a local soil test.",
+        "hi": "मैदानों में जलोढ़ मिट्टी नदियों की गाद से बनती है, सिर्फ़ बारिश से नहीं। मिट्टी का प्रकार स्थानीय जाँच से पक्का करें।"
+      },
+      {
+        "en": "Crops listed are general options for this soil type. Check season, irrigation, local variety and market with your KVK before sowing.",
+        "hi": "दी गई फसलें इस मिट्टी के लिए सामान्य विकल्प हैं। बुआई से पहले मौसम, सिंचाई, स्थानीय किस्म और बाज़ार के बारे में KVK से सलाह लें।"
+      }
+    ],
+    "inputSummary": {
+      "terrain": "plain",
+      "slope": "flat",
+      "elevation": "low",
+      "rainfall": "moderate",
+      "vegetation": "dense"
+    }
+  },
+  "geminiAnalysis": {
+    "detailedAnalysis": "The rules estimate Alluvial soil for plain terrain, with a characteristic pH range of 6.5–7.5 (neutral to slightly alkaline). The flat slope and moderate rainfall affect nutrient loss and erosion. This is a screening estimate, not a laboratory soil test.",
+    "detailedAnalysisHi": "नियमों के अनुसार आपकी ज़मीन में जलोढ़ मिट्टी होने की संभावना है। इस मिट्टी का सामान्य pH 6.5–7.5 (सामान्य से हल्की क्षारीय) होता है। ढलान और बारिश का असर पोषक तत्वों और मिट्टी कटाव पर पड़ता है। यह अनुमान है, लैब जाँच नहीं।",
+    "nutrientInsights": "Relative indices (0–100 scale): nitrogen 90 (High), phosphorus 70 (High), potassium 70 (High). These are rule-based screening indices, not measured nutrient contents. Get a Soil Health Card test before deciding fertilizer use.",
+    "nutrientInsightsHi": "सापेक्ष सूचकांक (0–100): नाइट्रोजन 90 (अधिक), फॉस्फोरस 70 (अधिक), पोटैशियम 70 (अधिक)। ये नियमों से बने अनुमान हैं, मापी गई मात्रा नहीं। खाद तय करने से पहले मृदा स्वास्थ्य कार्ड जाँच करवाएँ।",
+    "erosionAnalysis": "Erosion risk is low given the flat slope, moderate rainfall and dense vegetation cover. Keeping the soil covered reduces erosion.",
+    "erosionAnalysisHi": "मिट्टी कटाव का खतरा कम है। ढलान, बारिश और हरियाली इसे प्रभावित करते हैं। मिट्टी को ढक कर रखने से कटाव कम होता है।",
+    "topCropRecommendations": [
+      {
+        "crop": "Rice",
+        "cropHi": "धान/चावल",
+        "reason": "A general option for alluvial soil. Check season and water availability locally.",
+        "reasonHi": "जलोढ़ मिट्टी के लिए सामान्य विकल्प। मौसम और पानी की उपलब्धता स्थानीय स्तर पर देखें।"
+      },
+      {
+        "crop": "Wheat",
+        "cropHi": "गेहूँ",
+        "reason": "A general option for alluvial soil. Check season and water availability locally.",
+        "reasonHi": "जलोढ़ मिट्टी के लिए सामान्य विकल्प। मौसम और पानी की उपलब्धता स्थानीय स्तर पर देखें।"
+      },
+      {
+        "crop": "Sugarcane",
+        "cropHi": "गन्ना",
+        "reason": "A general option for alluvial soil. Check season and water availability locally.",
+        "reasonHi": "जलोढ़ मिट्टी के लिए सामान्य विकल्प। मौसम और पानी की उपलब्धता स्थानीय स्तर पर देखें।"
+      },
+      {
+        "crop": "Maize",
+        "cropHi": "मक्का",
+        "reason": "A general option for alluvial soil. Check season and water availability locally.",
+        "reasonHi": "जलोढ़ मिट्टी के लिए सामान्य विकल्प। मौसम और पानी की उपलब्धता स्थानीय स्तर पर देखें।"
+      }
+    ],
+    "soilImprovementTips": [
+      "Add compost or well-rotted farmyard manure to improve soil structure.",
+      "Use mulch or cover crops to reduce erosion and keep moisture.",
+      "Get a Soil Health Card laboratory test before adding fertilizer, lime or gypsum.",
+      "Rotate crops, for example cereals with pulses, to maintain soil fertility."
+    ],
+    "soilImprovementTipsHi": [
+      "मिट्टी सुधारने के लिए कम्पोस्ट या सड़ी गोबर की खाद डालें।",
+      "पलवार (मल्चिंग) या ढकने वाली फसल लगाएँ — कटाव रुकेगा और नमी बनी रहेगी।",
+      "खाद, चूना या जिप्सम डालने से पहले मृदा स्वास्थ्य कार्ड जाँच करवाएँ।",
+      "फसल चक्र अपनाएँ, जैसे अनाज के बाद दाल वाली फसल।"
+    ],
+    "seasonalAdvice": "Plan sowing according to the moderate rainfall pattern and the local crop calendar. Ask your Krishi Vigyan Kendra (KVK) for the right season and variety.",
+    "seasonalAdviceHi": "बारिश और स्थानीय फसल कैलेंडर के हिसाब से बुआई की योजना बनाएँ। सही मौसम और किस्म के लिए अपने कृषि विज्ञान केंद्र (KVK) से पूछें।"
+  },
+  "geminiSuccess": false,
+  "geminiStatus": "no_api_key"
+}

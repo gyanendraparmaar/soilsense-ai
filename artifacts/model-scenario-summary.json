@@ -1,0 +1,113 @@
+{
+  "rulesVersion": "1.1.0",
+  "scenarios": 576,
+  "soilClass": {
+    "Red Loamy": {
+      "n": 48,
+      "share": 8.3
+    },
+    "Laterite": {
+      "n": 48,
+      "share": 8.3
+    },
+    "Mountain / Podzol": {
+      "n": 48,
+      "share": 8.3
+    },
+    "Arid / Desert": {
+      "n": 48,
+      "share": 8.3
+    },
+    "Alluvial": {
+      "n": 96,
+      "share": 16.7
+    },
+    "Red Soil": {
+      "n": 48,
+      "share": 8.3
+    },
+    "Black (Regur)": {
+      "n": 96,
+      "share": 16.7
+    },
+    "Sandy": {
+      "n": 144,
+      "share": 25
+    }
+  },
+  "soilRuleFired": {
+    "R8": 48,
+    "R7": 48,
+    "R6": 48,
+    "R3": 48,
+    "R9": 48,
+    "R2": 48,
+    "R5": 48,
+    "R4": 48,
+    "R10": 48,
+    "R1": 144
+  },
+  "erosionClass": {
+    "Medium": {
+      "n": 270,
+      "share": 46.9
+    },
+    "Low": {
+      "n": 147,
+      "share": 25.5
+    },
+    "High": {
+      "n": 159,
+      "share": 27.6
+    }
+  },
+  "waterRetention": {
+    "Medium": {
+      "n": 108,
+      "share": 18.8
+    },
+    "Low to Medium": {
+      "n": 36,
+      "share": 6.3
+    },
+    "Low": {
+      "n": 288,
+      "share": 50
+    },
+    "High": {
+      "n": 144,
+      "share": 25
+    }
+  },
+  "nitrogenIndex": {
+    "min": 5,
+    "max": 90,
+    "mean": 40.94
+  },
+  "phosphorusIndex": {
+    "min": 10,
+    "max": 70,
+    "mean": 42.42
+  },
+  "potassiumIndex": {
+    "min": 30,
+    "max": 70,
+    "mean": 52.5
+  },
+  "nitrogenClass": {
+    "Low": 262,
+    "Medium": 274,
+    "High": 40
+  },
+  "phosphorusClass": {
+    "Medium": 337,
+    "Low": 235,
+    "High": 4
+  },
+  "potassiumClass": {
+    "Medium": 546,
+    "Low": 18,
+    "High": 12
+  },
+  "note": "Descriptive properties of the authored rules over an unweighted grid. Not soil prevalence, not accuracy."
+}
