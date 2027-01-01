@@ -18,7 +18,11 @@ are unchanged for all 576 inputs (regression test); one output is added.
 - Cloudflare Pages deployment: static UI in `public/`, API in `functions/api/[[path]].js`
   (same engine modules), records in Cloudflare D1 (`migrations/0001_records.sql`), config in
   `wrangler.toml`. The Express server (`npm start`) still works for local use.
-- 9 more tests (47 in total), including metamorphic relations MR7–MR9 for OC.
+- Gemini model rotation (`engine/geminiRouter.js`, port of the router in the authors' Social
+  Huub project): model list from the key, Flash-Lite first, cooldowns for 429/503/retired models,
+  per-model minute/day counters, failover to the next model, hedged requests, and a reply that
+  fails the checks also moves on to the next model. Shared state in D1 (`migrations/0002`).
+- 19 more tests (57 in total), including metamorphic relations MR7–MR9 for OC and the rotation.
 
 ### Note
 - The paper for manuscript 1993435 reports release v1.2.0. Use tag `v1.2.0` to reproduce it.

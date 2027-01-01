@@ -42,8 +42,13 @@ npm start                 # http://localhost:3000
 | Deterministic bilingual advice text (fallback) | No |
 | Gemini-written advice text | Yes |
 
-`GEMINI_MODELS` (optional) sets the model names tried in order. Gemini models are retired over
-time; check Google's model and deprecation pages before deployment.
+Model rotation (v1.3.0, `engine/geminiRouter.js`): the app lists the text models the key can use
+(cached 6 h), tries Flash-Lite first, then Flash, then Gemma, and the least-used model inside a
+tier. A model that fails (429, 503, timeout, retired, or a reply that fails the checks) is cooled
+down and the next model is asked at once; a model slower than 4 s gets a parallel request to the
+next model. After 6 attempts or 45 s the fixed text is used. On Cloudflare the cooldowns and
+counters are shared through D1 (`app_state`). `GEMINI_MODELS` (optional, comma-separated) replaces
+the model list.
 
 ## Reproduce the results in the paper
 

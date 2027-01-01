@@ -9,30 +9,22 @@
  *  - every model reply is checked by validateGeminiOutput(); any failure => deterministic fallback
  *  - fertilizer doses / product quantities, "%" nutrient wording and crops outside the
  *    rule-engine list are blocked
- *  - model names are configurable (GEMINI_MODELS) because Gemini models are retired over time
+ *  - model rotation (v1.3.0, engine/geminiRouter.js): the key's usable text models are listed,
+ *    Flash-Lite is tried first (a farmer is waiting), failed models are cooled down and the next
+ *    model is asked at once; a slow model gets a parallel "hedge" request to the next model.
+ *    A reply that fails the checks also moves on to the next model before the fallback is used.
  */
 
 const { GoogleGenerativeAI, SchemaType } = require('@google/generative-ai');
+const R = require('./geminiRouter');
 
-// Comma-separated list, tried in order. Check https://ai.google.dev/gemini-api/docs/models
-// and the deprecations page before deployment; retired names fail and trigger the next one.
-const DEFAULT_MODELS = ['gemini-3.6-flash', 'gemini-2.5-flash'];
-const MODELS = (process.env.GEMINI_MODELS || DEFAULT_MODELS.join(','))
-    .split(',').map(s => s.trim()).filter(Boolean);
-const MAX_RETRIES = 3;
 const TEMPERATURE = 0.2;
-const REQUEST_TIMEOUT_MS = 20000;
-
-let genAI = null;
-function client() {
-    if (!process.env.GEMINI_API_KEY) return null;
-    if (!genAI) genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-    return genAI;
+// Optional: comma-separated model ids to use instead of the key's model list (models.list).
+function configuredModels() {
+    const v = process.env.GEMINI_MODELS;
+    return v ? v.split(',').map(x => x.trim()).filter(Boolean) : null;
 }
-
-function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
+function apiKey() { return process.env.GEMINI_API_KEY || ''; }
 
 // ---------------------------------------------------------------------------
 // Output schema (also used by validateGeminiOutput)
@@ -105,7 +97,7 @@ Rule-engine result (do not change any of it):
 STRICT RULES:
 1. Do not change or contradict the soil type, pH range, index levels, organic carbon class and range, erosion risk, water retention or crop list above.
 2. Recommend ONLY crops from the candidate list. Use the exact English crop names.
-3. The N/P/K numbers are relative indices, not percentages and not kg/ha. Never write "%" for them. The ONLY percentage you may write is the organic carbon range exactly as given (${oc.range} %).
+3. The N/P/K numbers are relative indices, not percentages and not kg/ha. Never write "%" for them. The ONLY percentage you may write is the organic carbon range exactly as given (${oc.range} %), in English and in Hindi, written "${oc.range} %" with no other number before the % sign.
 4. Never give fertilizer, manure, lime, gypsum or pesticide quantities, doses, rates or numbers of bags. Never name a dose per hectare, acre or plant.
 5. Advise the farmer to get a Soil Health Card laboratory test, or to contact the local Krishi Vigyan Kendra (KVK), before applying fertilizer or amendments.
 6. Do not promise yields, incomes or results.
@@ -150,7 +142,8 @@ function stripAllowedCarbonRange(text, prediction) {
     const oc = prediction && prediction.organicCarbon;
     if (!oc || !oc.range) return text;
     const [lo, hi] = oc.range.split('–');
-    const re = new RegExp(`${escapeRe(lo)}\\s*(?:–|-|to|से)\\s*${escapeRe(hi)}\\s*(?:%|प्रतिशत|percent)`, 'gi');
+    const unit = '(?:%|प्रतिशत|percent)';
+    const re = new RegExp(`${escapeRe(lo)}\\s*${unit}?\\s*(?:–|-|to|से)\\s*${escapeRe(hi)}\\s*${unit}(?:\\s*तक)?`, 'gi');
     return text.replace(re, ' ');
 }
 
@@ -209,45 +202,171 @@ function validateGeminiOutput(a, prediction) {
 }
 
 // ---------------------------------------------------------------------------
-// Model call with retry + model fallback chain
+// Model call over the rotation (same design as the authors' Social Huub router)
 // ---------------------------------------------------------------------------
-function withTimeout(promise, ms) {
-    let t;
-    return Promise.race([
-        promise.finally(() => clearTimeout(t)),
-        new Promise((_, reject) => { t = setTimeout(() => reject(new Error('timeout')), ms); })
-    ]);
+const CATALOG_TTL_MS = 6 * 60 * 60 * 1000;
+const MAX_ATTEMPTS = 6;
+const ROUTE_BUDGET_MS = 45000;      // a farmer is waiting; then the fixed text is used
+const ATTEMPT_TIMEOUT_MS = 20000;
+const HEDGE_AFTER_MS = 4000;
+const MAX_IN_FLIGHT = 2;
+const PREFERENCE = 'fast';
+
+// Router state store. Default: memory of this process. Cloudflare passes a D1-backed store
+// (functions/api/[[path]].js) so that all instances share cooldowns and counters.
+function memoryStore() {
+    let state = { models: {} };
+    return {
+        async load() { return JSON.parse(JSON.stringify(state)); },
+        async update(change) { change(state); return JSON.parse(JSON.stringify(state)); }
+    };
+}
+const defaultStore = memoryStore();
+
+function maskKey(text, key) {
+    let t = String(text || '');
+    if (key && key.length >= 8) t = t.split(key).join(key.slice(0, 4) + '…');
+    return t.slice(0, 300);
 }
 
-async function callGeminiWithRetry(prompt) {
-    const ai = client();
-    let lastError = null;
-    for (const modelName of MODELS) {
-        for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-            try {
-                const model = ai.getGenerativeModel({
-                    model: modelName,
-                    generationConfig: {
-                        temperature: TEMPERATURE,
-                        responseMimeType: 'application/json',
-                        responseSchema: RESPONSE_SCHEMA
-                    }
-                });
-                const result = await withTimeout(model.generateContent(prompt), REQUEST_TIMEOUT_MS);
-                return { text: result.response.text(), model: modelName };
-            } catch (error) {
-                lastError = error;
-                const msg = String(error && error.message || '');
-                const isRateLimit = /429|RESOURCE_EXHAUSTED|quota|rate|RetryInfo/i.test(msg);
-                if (isRateLimit && attempt < MAX_RETRIES) {
-                    await sleep(Math.pow(2, attempt) * 1000 + Math.random() * 1000);
-                    continue;
-                }
-                break; // other errors (404 retired model, timeout, ...) -> next model
-            }
+async function listModelIds(key) {
+    const ids = [];
+    let pageToken = '';
+    for (let page = 0; page < 5; page++) {
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000' + (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '');
+        const res = await fetch(url, { headers: { 'x-goog-api-key': key } });
+        if (!res.ok) throw new Error(`models.list HTTP ${res.status}`);
+        const body = await res.json();
+        for (const m of body.models || []) {
+            if (!m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent')) ids.push(String(m.name).replace(/^models\//, ''));
         }
+        if (!body.nextPageToken) break;
+        pageToken = body.nextPageToken;
     }
-    throw lastError || new Error('All Gemini models failed');
+    return ids;
+}
+
+async function catalog(key, store, state, list = listModelIds) {
+    const fixed = configuredModels();
+    if (fixed) return R.candidateModels(fixed);
+    if (state.catalog && Date.now() - state.catalog.at < CATALOG_TTL_MS && state.catalog.ids.length) {
+        return R.candidateModels(state.catalog.ids);
+    }
+    let ids;
+    try {
+        ids = await list(key);
+    } catch (err) {
+        console.warn(`[gemini] models.list failed: ${maskKey(err && err.message, key)}`);
+        return R.candidateModels(state.catalog && state.catalog.ids && state.catalog.ids.length ? state.catalog.ids : R.FALLBACK_MODEL_IDS);
+    }
+    await safeUpdate(store, s => { s.catalog = { ids, at: Date.now() }; });
+    return R.candidateModels(ids);
+}
+
+async function safeUpdate(store, change) {
+    try { return await store.update(s => { s.models = s.models || {}; change(s); }); }
+    catch (err) { console.warn(`[gemini] router state not saved: ${err && err.message}`); return null; }
+}
+
+function modelRequest(ai, id, modelState) {
+    const generationConfig = { temperature: TEMPERATURE };
+    if (!(modelState && modelState.noJsonMode)) {
+        generationConfig.responseMimeType = 'application/json';
+        generationConfig.responseSchema = RESPONSE_SCHEMA;
+    }
+    return ai.getGenerativeModel({ model: id, generationConfig });
+}
+
+/**
+ * Sends the prompt over the rotation. accept(text) must return the parsed, checked analysis or
+ * throw an error with badOutput = true (the next model is then asked).
+ * Returns { analysis, model, attempts }. Throws when every usable model failed.
+ */
+async function routedGenerate(prompt, accept, opts = {}) {
+    const key = opts.apiKey || apiKey();
+    const store = opts.store || defaultStore;
+    const ai = new GoogleGenerativeAI(key);
+    // Test hooks: opts.generate(id, modelState, prompt, signal) -> text; opts.listModels(key) -> ids
+    const generate = opts.generate || ((id, modelState, text, signal) =>
+        modelRequest(ai, id, modelState).generateContent(text, { signal }).then(r => r.response.text()));
+    let state = (await store.load().catch(() => null)) || { models: {} };
+    state.models = state.models || {};
+    const models = await catalog(key, store, state, opts.listModels);
+    if (!models.length) throw Object.assign(new Error('The Gemini key has no usable text models.'), { kind: 'fatal' });
+    const estTokens = R.estimateTokens(prompt);
+    const started = Date.now();
+    const tried = new Set();
+    const errors = [];
+    const failures = [];
+    const running = new Map();
+    let attempts = 0;
+    let lastOutputError = null;
+
+    const startNext = async () => {
+        if (attempts >= MAX_ATTEMPTS || Date.now() - started >= ROUTE_BUDGET_MS) return false;
+        const skipTiers = R.overloadedTiers(failures);
+        const pick = R.rankModels(models, state.models, Date.now(), { preference: PREFERENCE, estTokens })
+            .find(p => !tried.has(p.id) && !running.has(p.id) && !skipTiers.has(p.tier));
+        if (!pick) return false;
+        attempts++;
+        state = (await safeUpdate(store, s => { R.recordRequest((s.models[pick.id] = s.models[pick.id] || {}), Date.now()); })) || state;
+        const modelState = state.models[pick.id];
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS);
+        const promise = Promise.resolve()
+            .then(() => generate(pick.id, modelState, prompt, controller.signal))
+            .then(text => accept(text))
+            .then(value => ({ id: pick.id, tier: pick.tier, ok: true, value }),
+                err => ({ id: pick.id, tier: pick.tier, ok: false, err }))
+            .finally(() => clearTimeout(timer));
+        running.set(pick.id, { promise, controller });
+        return true;
+    };
+    const stopAll = () => { for (const r of running.values()) r.controller.abort(); running.clear(); };
+
+    await startNext();
+    let canHedge = true;
+    while (running.size) {
+        let timer;
+        const hedge = canHedge && running.size < MAX_IN_FLIGHT
+            ? new Promise(resolve => { timer = setTimeout(() => resolve('hedge'), HEDGE_AFTER_MS); })
+            : null;
+        const next = await Promise.race([...[...running.values()].map(r => r.promise), ...(hedge ? [hedge] : [])]);
+        clearTimeout(timer);
+        if (next === 'hedge') { canHedge = await startNext(); continue; }
+        running.delete(next.id);
+
+        if (next.ok) {
+            stopAll();
+            const st = state.models[next.id];
+            if (st && (st.strikes || st.cooldownUntil)) await safeUpdate(store, s => { R.recordSuccess((s.models[next.id] = s.models[next.id] || {}), Date.now()); });
+            return { analysis: next.value, model: next.id, attempts };
+        }
+
+        const failure = R.classifyFailure(next.err);
+        if (next.err && next.err.badOutput) lastOutputError = next.err;
+        const message = maskKey(next.err && next.err.message, key);
+        console.warn(`[gemini] ${next.id} failed (${failure.kind}): ${message.slice(0, 200)}`);
+        if (failure.kind === 'auth' || failure.kind === 'fatal') {
+            stopAll();
+            throw Object.assign(new Error(failure.kind === 'auth' ? `Gemini rejected the API key. ${message}` : message), { kind: failure.kind });
+        }
+        const modelState = state.models[next.id] || {};
+        const formatSwitch = failure.kind === 'no_json_mode' && !modelState.noJsonMode;
+        const recorded = formatSwitch || failure.kind !== 'no_json_mode' ? failure : { kind: 'unsupported' };
+        if (!formatSwitch) tried.add(next.id);
+        errors.push(`${next.id}: ${recorded.kind}`);
+        failures.push({ tier: next.tier, kind: recorded.kind });
+        const saved = await safeUpdate(store, s => { R.recordFailure((s.models[next.id] = s.models[next.id] || {}), recorded, Date.now()); });
+        state = saved || { ...state, models: { ...state.models, [next.id]: R.recordFailure({ ...modelState }, recorded, Date.now()) } };
+        if (await startNext()) canHedge = true;
+    }
+    const soon = R.soonestFree(models, state.models, Date.now());
+    const err = new Error(`All Gemini models are busy, out of free quota or gave unusable answers${errors.length ? ` (tried ${errors.join(', ')})` : ''}.` +
+        (soon ? ` Next free: ${soon.id} at ${new Date(soon.at).toISOString()}.` : ''));
+    err.lastOutputError = lastOutputError;
+    err.failureKinds = failures.map(f => f.kind);
+    throw err;
 }
 
 function parseJson(text) {
@@ -298,10 +417,35 @@ function fallbackAnalysis(prediction) {
  *  status: 'ok' | 'no_api_key' | 'api_error' | 'invalid_json' | 'failed_checks'
  */
 async function enrichWithGemini(prediction, deps = {}) {
-    const call = deps.callModel || callGeminiWithRetry;
-    if (!deps.callModel && !client()) {
+    // Tests inject deps.callModel: one mocked call, no rotation.
+    if (deps.callModel) return enrichWithSingleCall(prediction, deps.callModel);
+    const key = deps.apiKey || apiKey();
+    if (!key) {
         return { success: false, status: 'no_api_key', model: null, issues: [], analysis: fallbackAnalysis(prediction) };
     }
+    const accept = text => {
+        let parsed;
+        try { parsed = parseJson(text); } catch (e) {
+            throw Object.assign(new Error('reply is not valid JSON'), { badOutput: true, status: undefined, kindOut: 'invalid_json', issues: ['reply is not valid JSON'] });
+        }
+        const check = validateGeminiOutput(parsed, prediction);
+        if (!check.ok) throw Object.assign(new Error('reply failed checks: ' + check.issues.join(' | ')), { badOutput: true, kindOut: 'failed_checks', issues: check.issues });
+        return parsed;
+    };
+    try {
+        const r = await routedGenerate(buildPrompt(prediction), accept, { apiKey: key, store: deps.store, generate: deps.generate, listModels: deps.listModels });
+        return { success: true, status: 'ok', model: r.model, issues: [], analysis: r.analysis };
+    } catch (error) {
+        const out = error && error.lastOutputError;
+        const kinds = (error && error.failureKinds) || [];
+        const onlyOutputFailures = Boolean(out) && kinds.length > 0 && kinds.every(k => k === 'bad_output');
+        const status = onlyOutputFailures ? out.kindOut : 'api_error';
+        console.error('Gemini:', String(error && error.message).slice(0, 300));
+        return { success: false, status, model: null, issues: out && onlyOutputFailures ? out.issues : [String(error && error.message).slice(0, 300)], analysis: fallbackAnalysis(prediction) };
+    }
+}
+
+async function enrichWithSingleCall(prediction, call) {
     let reply;
     try {
         reply = await call(buildPrompt(prediction));
@@ -329,6 +473,7 @@ module.exports = {
     buildPrompt,
     fallbackAnalysis,
     RESPONSE_SCHEMA,
-    MODELS,
-    TEMPERATURE
+    TEMPERATURE,
+    routedGenerate,
+    memoryStore
 };

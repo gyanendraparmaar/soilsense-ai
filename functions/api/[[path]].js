@@ -51,12 +51,30 @@ function timingSafeEqual(a, b) {
     return d === 0;
 }
 
-function useEnvSecrets(env) {
-    // geminiService reads process.env (nodejs_compat provides process)
-    if (typeof process !== 'undefined' && process.env) {
-        if (env.GEMINI_API_KEY) process.env.GEMINI_API_KEY = env.GEMINI_API_KEY;
-        if (env.GEMINI_MODELS) process.env.GEMINI_MODELS = env.GEMINI_MODELS;
-    }
+function useEnvSettings(env) {
+    // Optional fixed model list (GEMINI_MODELS); geminiService reads process.env (nodejs_compat).
+    if (typeof process !== 'undefined' && process.env && env.GEMINI_MODELS) process.env.GEMINI_MODELS = env.GEMINI_MODELS;
+}
+
+// Gemini router state shared by all instances through D1 (read-modify-write; best effort:
+// a lost update only means a counter is slightly off, and real 429s still set cooldowns).
+const ROUTER_KEY = 'gemini_router';
+function d1RouterStore(env) {
+    const read = async () => {
+        const row = await env.DB.prepare('SELECT value FROM app_state WHERE key = ?1').bind(ROUTER_KEY).first();
+        const v = row ? JSON.parse(row.value) : {};
+        return { models: v.models && typeof v.models === 'object' ? v.models : {}, catalog: v.catalog };
+    };
+    return {
+        load: read,
+        async update(change) {
+            const state = await read();
+            change(state);
+            await env.DB.prepare('INSERT INTO app_state (key, value, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+                .bind(ROUTER_KEY, JSON.stringify(state), new Date().toISOString()).run();
+            return state;
+        }
+    };
 }
 
 export async function onRequest(context) {
@@ -92,8 +110,11 @@ export async function onRequest(context) {
                 const check = validateAnswers(answers);
                 if (!check.valid) return json({ success: false, error: 'Invalid input', details: check.errors }, 400);
                 const prediction = predictSoil(answers);
-                useEnvSecrets(env);
-                const g = await G.enrichWithGemini(prediction);
+                useEnvSettings(env);
+                const g = await G.enrichWithGemini(prediction, {
+                    apiKey: env.GEMINI_API_KEY || '',
+                    store: env.DB ? d1RouterStore(env) : undefined
+                });
                 return json({
                     success: true, rulesVersion: RULES_VERSION, prediction,
                     geminiAnalysis: g.analysis, geminiSuccess: g.success, geminiStatus: g.status, geminiModel: g.model
