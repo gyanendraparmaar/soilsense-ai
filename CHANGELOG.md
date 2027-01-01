@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.3.0
+
+Rules version 1.2.0. All v1.1.0 outputs (soil class, pH, N/P/K, erosion, water retention, crops)
+are unchanged for all 576 inputs (regression test); one output is added.
+
+### Added
+- Organic-carbon (OC) screening class from the five answers (engine/soilPredictor.js,
+  `CARBON_POINTS`, `CARBON_CUTOFFS`, `CARBON_CLASSES`). Shown on the Soil Health Card OC scale:
+  Low 0.0–0.5 %, Medium 0.5–0.75 %, High 0.75–1.0 %. Over the 576-input grid: Low 344,
+  Medium 194, High 38. It is an uncalibrated estimate, with its own caveat.
+- OC in the web report, the PDF report, the Gemini prompt and the fixed fallback text. The
+  language-layer check now allows exactly one percentage: the predicted OC range; any other "%"
+  still fails.
+- SHC panel compares a measured OC value with the OC estimate; `scripts/validate.js` accepts an
+  `oc_pct` column.
+- Cloudflare Pages deployment: static UI in `public/`, API in `functions/api/[[path]].js`
+  (same engine modules), records in Cloudflare D1 (`migrations/0001_records.sql`), config in
+  `wrangler.toml`. The Express server (`npm start`) still works for local use.
+- 9 more tests (47 in total), including metamorphic relations MR7–MR9 for OC.
+
+### Note
+- The paper for manuscript 1993435 reports release v1.2.0. Use tag `v1.2.0` to reproduce it.
+
 ## 1.2.0
 
 Rule values unchanged (rules version 1.1.0).

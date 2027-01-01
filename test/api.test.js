@@ -33,8 +33,13 @@ test('POST /api/predict with valid answers -> 200, fallback text, no "%" in nutr
     assert.equal(json.prediction.soilType, 'Alluvial');
     assert.equal(json.geminiSuccess, false);
     assert.equal(json.geminiStatus, 'no_api_key');
-    assert.equal(json.rulesVersion, '1.1.0');
-    assert.ok(!/\d\s*%/.test(json.geminiAnalysis.nutrientInsights));
+    assert.equal(json.rulesVersion, '1.2.0');
+    // the only allowed "%" is the organic-carbon range; N/P/K are never written as %
+    const oc = json.prediction.organicCarbon;
+    assert.equal(oc.class, 'Medium');
+    assert.equal(oc.range, '0.5–0.75');
+    const withoutOc = json.geminiAnalysis.nutrientInsights.split(`${oc.range} %`).join('');
+    assert.ok(!/\d\s*%/.test(withoutOc));
     assert.ok(json.prediction.caveats.length >= 3);
 });
 

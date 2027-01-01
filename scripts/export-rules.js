@@ -45,6 +45,15 @@ row(['Variable', 'Value', 'Points']); sep(3);
 for (const [field, m] of Object.entries(E.EROSION_POINTS)) for (const [v, p] of Object.entries(m)) row([field, v, p]);
 L.push('');
 
+L.push('## 4b. Organic-carbon (OC) screening class (added in rules 1.2.0)', '');
+L.push(`Sum of points. Class: score ≤ ${E.CARBON_CUTOFFS.medium - 1} Low, ${E.CARBON_CUTOFFS.medium}–${E.CARBON_CUTOFFS.high - 1} Medium, ≥ ${E.CARBON_CUTOFFS.high} High. Each class is shown as the Soil Health Card organic-carbon range (Walkley-Black, %). The class is a screening estimate, not a measured OC value. Modifier sizes are the authors' judgement and are not calibrated.`, '');
+row(['Variable', 'Value', 'Points']); sep(3);
+for (const [field, m] of Object.entries(E.CARBON_POINTS)) for (const [v, p] of Object.entries(m)) row([field, v, p]);
+L.push('');
+row(['Class', 'Hindi', 'OC range shown (%)']); sep(3);
+for (const c of Object.values(E.CARBON_CLASSES)) row([c.en, c.hi, c.range]);
+L.push('', 'Values above 1.0 % on a Soil Health Card are also rated High.', '');
+
 L.push('## 5. Candidate crops per soil class', '');
 row(['Soil class', 'Crops (English / Hindi)']); sep(2);
 for (const [c, list] of Object.entries(E.CROPS_BY_CLASS)) row([c, list.map(x => `${x.en} / ${x.hi}`).join('; ')]);

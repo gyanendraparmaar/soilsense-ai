@@ -1,0 +1,14 @@
+# Cloudflare Pages deployment of SoilSense AI (static UI in public/, API in functions/).
+# Deploy:  npx wrangler pages deploy
+# Secrets (not in this file): npx wrangler pages secret put GEMINI_API_KEY --project-name soilsenseai
+#                             npx wrangler pages secret put ADMIN_TOKEN    --project-name soilsenseai
+name = "soilsenseai"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "soilsense-db"
+database_id = "87db8db7-ce6e-4108-a2a3-d2c1063501a6"
+migrations_dir = "migrations"

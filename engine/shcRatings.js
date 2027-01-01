@@ -100,6 +100,10 @@ function compareWithEstimate(prediction, ratings) {
         const est = prediction.nutrients[key + 'Label'].en;
         out.push({ item: key, estimate: est, measured: ratings[field].en, agree: est === ratings[field].en });
     }
+    if (ratings.oc_pct && prediction.organicCarbon) {
+        const est = prediction.organicCarbon.class;
+        out.push({ item: 'organicCarbon', estimate: `${est} (${prediction.organicCarbon.range} %)`, measured: `${ratings.oc_pct.en} (${ratings.oc_pct.value} %)`, agree: est === ratings.oc_pct.en });
+    }
     if (ratings.ph) {
         const v = ratings.ph.value;
         out.push({

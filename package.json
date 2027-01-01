@@ -1,6 +1,6 @@
 {
   "name": "soilsense-ai",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Bilingual (English + Hindi) rule-based soil screening prototype with a checked Gemini language layer",
   "main": "server.js",
   "engines": {

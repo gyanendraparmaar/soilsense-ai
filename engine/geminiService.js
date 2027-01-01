@@ -80,6 +80,7 @@ const RESPONSE_SCHEMA = {
 // ---------------------------------------------------------------------------
 function buildPrompt(prediction) {
     const n = prediction.nutrients;
+    const oc = prediction.organicCarbon;
     return `You explain a soil SCREENING result to an Indian smallholder farmer in simple words.
 The result below comes from a fixed rule engine. It is an estimate from five answers, not a laboratory soil test.
 
@@ -96,14 +97,15 @@ Rule-engine result (do not change any of it):
 - Nitrogen relative index: ${n.nitrogen}/100 (${n.nitrogenLabel.en})
 - Phosphorus relative index: ${n.phosphorus}/100 (${n.phosphorusLabel.en})
 - Potassium relative index: ${n.potassium}/100 (${n.potassiumLabel.en})
+- Organic carbon screening class: ${oc.class}, Soil Health Card range ${oc.range} % (an estimate, not a measured value)
 - Erosion risk: ${prediction.erosionRisk}
 - Water retention: ${prediction.waterRetention}
 - Candidate crops: ${prediction.recommendedCrops.join(', ')}
 
 STRICT RULES:
-1. Do not change or contradict the soil type, pH range, index levels, erosion risk, water retention or crop list above.
+1. Do not change or contradict the soil type, pH range, index levels, organic carbon class and range, erosion risk, water retention or crop list above.
 2. Recommend ONLY crops from the candidate list. Use the exact English crop names.
-3. The N/P/K numbers are relative indices, not percentages and not kg/ha. Never write "%" for them.
+3. The N/P/K numbers are relative indices, not percentages and not kg/ha. Never write "%" for them. The ONLY percentage you may write is the organic carbon range exactly as given (${oc.range} %).
 4. Never give fertilizer, manure, lime, gypsum or pesticide quantities, doses, rates or numbers of bags. Never name a dose per hectare, acre or plant.
 5. Advise the farmer to get a Soil Health Card laboratory test, or to contact the local Krishi Vigyan Kendra (KVK), before applying fertilizer or amendments.
 6. Do not promise yields, incomes or results.
@@ -113,7 +115,7 @@ Respond ONLY with JSON in this format:
 {
   "detailedAnalysis": "3-4 sentences in English about the overall soil condition",
   "detailedAnalysisHi": "the same in simple Hindi",
-  "nutrientInsights": "2-3 sentences in English explaining what the relative N/P/K levels may mean and why a soil test is needed",
+  "nutrientInsights": "2-3 sentences in English explaining what the relative N/P/K levels and the organic carbon class may mean and why a soil test is needed",
   "nutrientInsightsHi": "the same in simple Hindi",
   "erosionAnalysis": "2 sentences in English on erosion risk",
   "erosionAnalysisHi": "the same in simple Hindi",
@@ -140,6 +142,17 @@ const DOSE_PATTERNS = [
 ];
 // Nutrient index written as a percentage, e.g. "nitrogen 90%" / "नाइट्रोजन 90%"
 const PERCENT_PATTERN = new RegExp(`${DIGIT}+\\s*(?:%|प्रतिशत|percent)`, 'i');
+
+// The only allowed percentage is the predicted organic-carbon range, e.g. "0.5–0.75 %".
+// It is removed before the percent check; any other percentage still fails.
+function escapeRe(x) { return String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function stripAllowedCarbonRange(text, prediction) {
+    const oc = prediction && prediction.organicCarbon;
+    if (!oc || !oc.range) return text;
+    const [lo, hi] = oc.range.split('–');
+    const re = new RegExp(`${escapeRe(lo)}\\s*(?:–|-|to|से)\\s*${escapeRe(hi)}\\s*(?:%|प्रतिशत|percent)`, 'gi');
+    return text.replace(re, ' ');
+}
 
 function allText(a) {
     const parts = [];
@@ -190,7 +203,7 @@ function validateGeminiOutput(a, prediction) {
     for (const [field, text] of allText(a)) {
         if (typeof text !== 'string') continue;
         if (DOSE_PATTERNS.some(re => re.test(text))) issues.push(`dose or quantity found in ${field}`);
-        if (PERCENT_PATTERN.test(text)) issues.push(`percentage wording found in ${field}`);
+        if (PERCENT_PATTERN.test(stripAllowedCarbonRange(text, prediction))) issues.push(`percentage wording found in ${field}`);
     }
     return { ok: issues.length === 0, issues };
 }
@@ -249,11 +262,12 @@ function parseJson(text) {
 // ---------------------------------------------------------------------------
 function fallbackAnalysis(prediction) {
     const n = prediction.nutrients;
+    const oc = prediction.organicCarbon;
     return {
         detailedAnalysis: `The rules estimate ${prediction.soilType} soil for ${prediction.inputSummary.terrain} terrain, with a characteristic pH range of ${prediction.pH.min}–${prediction.pH.max} (${prediction.pH.label.toLowerCase()}). The ${prediction.inputSummary.slope} slope and ${prediction.inputSummary.rainfall} rainfall affect nutrient loss and erosion. This is a screening estimate, not a laboratory soil test.`,
         detailedAnalysisHi: `नियमों के अनुसार आपकी ज़मीन में ${prediction.soilTypeHi} होने की संभावना है। इस मिट्टी का सामान्य pH ${prediction.pH.min}–${prediction.pH.max} (${prediction.pH.labelHi}) होता है। ढलान और बारिश का असर पोषक तत्वों और मिट्टी कटाव पर पड़ता है। यह अनुमान है, लैब जाँच नहीं।`,
-        nutrientInsights: `Relative indices (0–100 scale): nitrogen ${n.nitrogen} (${n.nitrogenLabel.en}), phosphorus ${n.phosphorus} (${n.phosphorusLabel.en}), potassium ${n.potassium} (${n.potassiumLabel.en}). These are rule-based screening indices, not measured nutrient contents. Get a Soil Health Card test before deciding fertilizer use.`,
-        nutrientInsightsHi: `सापेक्ष सूचकांक (0–100): नाइट्रोजन ${n.nitrogen} (${n.nitrogenLabel.hi}), फॉस्फोरस ${n.phosphorus} (${n.phosphorusLabel.hi}), पोटैशियम ${n.potassium} (${n.potassiumLabel.hi})। ये नियमों से बने अनुमान हैं, मापी गई मात्रा नहीं। खाद तय करने से पहले मृदा स्वास्थ्य कार्ड जाँच करवाएँ।`,
+        nutrientInsights: `Relative indices (0–100 scale): nitrogen ${n.nitrogen} (${n.nitrogenLabel.en}), phosphorus ${n.phosphorus} (${n.phosphorusLabel.en}), potassium ${n.potassium} (${n.potassiumLabel.en}). Organic carbon screening class: ${oc.class} (${oc.range} % on the Soil Health Card scale). These are rule-based screening estimates, not measured nutrient contents. Get a Soil Health Card test before deciding fertilizer use.`,
+        nutrientInsightsHi: `सापेक्ष सूचकांक (0–100): नाइट्रोजन ${n.nitrogen} (${n.nitrogenLabel.hi}), फॉस्फोरस ${n.phosphorus} (${n.phosphorusLabel.hi}), पोटैशियम ${n.potassium} (${n.potassiumLabel.hi})। जैविक कार्बन: ${oc.classHi} (${oc.range} %, मृदा स्वास्थ्य कार्ड पैमाना)। ये नियमों से बने अनुमान हैं, मापी गई मात्रा नहीं। खाद तय करने से पहले मृदा स्वास्थ्य कार्ड जाँच करवाएँ।`,
         erosionAnalysis: `Erosion risk is ${prediction.erosionRisk.toLowerCase()} given the ${prediction.inputSummary.slope} slope, ${prediction.inputSummary.rainfall} rainfall and ${prediction.inputSummary.vegetation} vegetation cover. Keeping the soil covered reduces erosion.`,
         erosionAnalysisHi: `मिट्टी कटाव का खतरा ${prediction.erosionRiskHi} है। ढलान, बारिश और हरियाली इसे प्रभावित करते हैं। मिट्टी को ढक कर रखने से कटाव कम होता है।`,
         topCropRecommendations: prediction.recommendedCropsBilingual.slice(0, 4).map(crop => ({

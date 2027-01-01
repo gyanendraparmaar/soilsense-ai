@@ -1,9 +1,10 @@
-# SoilSense AI (v1.2.0)
+# SoilSense AI (v1.3.0)
 
 A bilingual (English + Hindi) **soil screening prototype** for small and marginal farmers.
 The user answers five questions (terrain, slope, elevation, annual rainfall, vegetation cover).
 A fixed rule engine returns a probable soil class, a characteristic pH range, relative N/P/K
-indices, an erosion screening class, a water-retention class and candidate crops. An optional
+indices, an organic-carbon screening class (Soil Health Card scale: 0.0–0.5 / 0.5–0.75 /
+0.75–1.0 % OC), an erosion screening class, a water-retention class and candidate crops. An optional
 Google Gemini layer rewrites this result as simple English and Hindi advice. Every model reply is
 checked; if a check fails, or no API key is set, a fixed bilingual text is used instead.
 
@@ -12,7 +13,8 @@ checked; if a check fails, or no API key is set, a fixed bilingual text is used 
 > N/P/K values are relative indices (0–100), **not %** and **not kg/ha**. Do not use them to
 > decide fertilizer doses.
 
-- Public demo: https://soilsense-ai.onrender.com/
+- Public demo: https://soilsenseai.pages.dev/ (Cloudflare Pages)
+- The paper for manuscript 1993435 reports release **v1.2.0** (tag `v1.2.0`).
 - Rule specification (generated from code): [`docs/RULES.md`](docs/RULES.md)
 - Change log: [`CHANGELOG.md`](CHANGELOG.md)
 
@@ -65,8 +67,8 @@ and `geminiModel`. Missing or unknown values return HTTP 400 with details.
 ## Optional panels (v1.2.0)
 
 - **Soil Health Card**: measured values replace the estimates; ICAR ratings in `engine/shcRatings.js`.
-- **Feedback**: SUS + comprehension quiz for pilot studies. Records are anonymous JSON lines in
-  `DATA_DIR` (default `./data`; use a persistent disk in production). Export with
+- **Feedback**: SUS + comprehension quiz for pilot studies. Records are anonymous. Locally they are
+  JSON lines in `DATA_DIR` (default `./data`); on Cloudflare they go to the D1 database. Export with
   `curl -H "x-admin-token: $ADMIN_TOKEN" https://<host>/api/export/feedback`.
 
 ## Safeguards in the language layer
@@ -81,3 +83,21 @@ and `geminiModel`. Missing or unknown values return HTTP 400 with details.
 ## Licence
 
 MIT
+
+## Deploy on Cloudflare Pages (v1.3.0)
+
+The UI is static (`public/`). The API runs as a Pages Function (`functions/api/[[path]].js`) that
+uses the same engine modules. Records are stored in Cloudflare D1.
+
+```bash
+npm ci
+npx wrangler d1 create soilsense-db                      # once; put the id in wrangler.toml
+npx wrangler d1 migrations apply soilsense-db --remote   # once, and after new migrations
+npx wrangler pages deploy                                # uses wrangler.toml
+# optional secrets (Pages > Settings > Variables and Secrets, or):
+npx wrangler pages secret put GEMINI_API_KEY --project-name soilsenseai
+npx wrangler pages secret put ADMIN_TOKEN --project-name soilsenseai
+```
+
+Local test of the Cloudflare build: `npx wrangler d1 migrations apply soilsense-db --local`, then
+`npx wrangler pages dev`.

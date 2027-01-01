@@ -5,8 +5,9 @@
  * The Hindi SUS wording below is a DRAFT translation. It is NOT a validated Hindi SUS.
  * Before a pilot, do forward and back translation and a small cognitive check.
  */
-const fs = require('fs');
-const path = require('path');
+// fs/path are loaded lazily so that this module also bundles for Cloudflare Pages
+// Functions, where records go to D1 instead (functions/api/[[path]].js).
+function nodeFs() { return { fs: require('fs'), path: require('path') }; }
 
 const SUS_ITEMS = [
     { en: 'I think that I would like to use this app frequently.', hi: 'मुझे लगता है कि मैं यह ऐप बार-बार इस्तेमाल करना चाहूँगा।' },
@@ -71,16 +72,22 @@ function scoreQuiz(quiz, prediction) {
 // Anonymous JSON-lines store. DATA_DIR must be on persistent storage in production
 // (e.g. a Render disk); on an ephemeral file system the records are lost on redeploy.
 // ---------------------------------------------------------------------------
-function dataDir() { return process.env.DATA_DIR || path.join(__dirname, '..', 'data'); }
+function dataDir() { const { path } = nodeFs(); return process.env.DATA_DIR || path.join(__dirname, '..', 'data'); }
+
+function makeRecord(kind, record) {
+    return { kind, ts: new Date().toISOString(), ...record };
+}
 
 function appendRecord(kind, record) {
+    const { fs, path } = nodeFs();
     const dir = dataDir();
     fs.mkdirSync(dir, { recursive: true });
-    const line = JSON.stringify({ kind, ts: new Date().toISOString(), ...record }) + '\n';
+    const line = JSON.stringify(makeRecord(kind, record)) + '\n';
     fs.appendFileSync(path.join(dir, `${kind}.jsonl`), line);
 }
 
 function readRecords(kind) {
+    const { fs, path } = nodeFs();
     const file = path.join(dataDir(), `${kind}.jsonl`);
     if (!fs.existsSync(file)) return [];
     return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
@@ -102,4 +109,4 @@ function toCsv(records) {
     return [cols.join(','), ...rows.map(r => cols.map(c => esc(r[c])).join(','))].join('\n') + '\n';
 }
 
-module.exports = { SUS_ITEMS, SUS_SCALE, QUIZ, susScore, scoreQuiz, appendRecord, readRecords, toCsv };
+module.exports = { SUS_ITEMS, SUS_SCALE, QUIZ, susScore, scoreQuiz, makeRecord, appendRecord, readRecords, toCsv };

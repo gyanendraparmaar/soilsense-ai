@@ -8,12 +8,14 @@
  * IMPORTANT: outputs are screening estimates derived from authored rules.
  * They are NOT laboratory measurements. N/P/K values are relative indices on a
  * 0-100 scale; they are not percentages, not kg/ha and must not be converted
- * into fertilizer doses.
+ * into fertilizer doses. The organic-carbon output is a screening CLASS shown as
+ * a Soil Health Card range (0.0-0.5 / 0.5-0.75 / 0.75-1.0 % OC); it is not a
+ * measured value.
  *
  * Bilingual: English + Hindi (हिन्दी)
  */
 
-const RULES_VERSION = '1.1.0'; // rule values unchanged in app v1.2.0
+const RULES_VERSION = '1.2.0'; // v1.2.0 adds the organic-carbon screening class; all v1.1.0 outputs unchanged
 
 // ---------------------------------------------------------------------------
 // 1. Input domain (the only accepted values). Thresholds are shown to users.
@@ -196,6 +198,40 @@ function erosionClass(score) {
 }
 
 // ---------------------------------------------------------------------------
+// 5b. Organic-carbon (OC) screening class (rules 1.2.0). Additive points, then
+//     mapped to the Soil Health Card OC classes (Walkley-Black, %):
+//     Low 0.0-0.5, Medium 0.5-0.75, High 0.75-1.0 (values above 1.0 are also High).
+//     Direction of each modifier: OC rises with vegetation cover, rainfall and
+//     cooler (high) elevation; falls with erosion on moderate/steep slopes and
+//     in coarse coastal sands. Sizes are the authors' judgement, not calibrated.
+// ---------------------------------------------------------------------------
+const CARBON_POINTS = {
+    vegetation: { bare: -2, sparse: -1, moderate: 0, dense: 1 },
+    rainfall: { low: -1, moderate: 0, high: 1 },
+    elevation: { low: 0, mid: 0, high: 1 },
+    slope: { flat: 0, gentle: 0, moderate: -1, steep: -1 },
+    terrain: { coastal: -1, plain: 0, plateau: 0, hilly: 0 }
+};
+const CARBON_CUTOFFS = { medium: 0, high: 2 }; // score <=-1 Low, 0-1 Medium, >=2 High
+const CARBON_CLASSES = {
+    Low: { en: 'Low', hi: 'कम', range: '0.0–0.5', min: 0.0, max: 0.5 },
+    Medium: { en: 'Medium', hi: 'मध्यम', range: '0.5–0.75', min: 0.5, max: 0.75 },
+    High: { en: 'High', hi: 'अधिक', range: '0.75–1.0', min: 0.75, max: 1.0 }
+};
+
+function carbonScore(answers) {
+    let s = 0;
+    for (const field of Object.keys(CARBON_POINTS)) s += CARBON_POINTS[field][answers[field]] || 0;
+    return s;
+}
+
+function carbonClass(score) {
+    if (score >= CARBON_CUTOFFS.high) return CARBON_CLASSES.High;
+    if (score >= CARBON_CUTOFFS.medium) return CARBON_CLASSES.Medium;
+    return CARBON_CLASSES.Low;
+}
+
+// ---------------------------------------------------------------------------
 // 6. Water-retention class: by soil class, then steep slope overrides to Low.
 // ---------------------------------------------------------------------------
 const WATER_BY_CLASS = {
@@ -285,6 +321,10 @@ const CAVEATS = {
         en: 'On plains, alluvial soil depends on river deposits, not on rainfall alone. Confirm the soil type with a local soil test.',
         hi: 'मैदानों में जलोढ़ मिट्टी नदियों की गाद से बनती है, सिर्फ़ बारिश से नहीं। मिट्टी का प्रकार स्थानीय जाँच से पक्का करें।'
     },
+    organicCarbon: {
+        en: 'The organic carbon range is a screening class from your answers, not a measured value. Only a Soil Health Card test gives your real organic carbon.',
+        hi: 'जैविक कार्बन की सीमा आपके जवाबों से बना अनुमान है, मापी गई मात्रा नहीं। असली जैविक कार्बन सिर्फ़ मृदा स्वास्थ्य कार्ड जाँच से पता चलता है।'
+    },
     crops: {
         en: 'Crops listed are general options for this soil type. Check season, irrigation, local variety and market with your KVK before sowing.',
         hi: 'दी गई फसलें इस मिट्टी के लिए सामान्य विकल्प हैं। बुआई से पहले मौसम, सिंचाई, स्थानीय किस्म और बाज़ार के बारे में KVK से सलाह लें।'
@@ -297,6 +337,7 @@ function caveatsFor(answers, soilType, nutrients) {
     if (answers.terrain === 'coastal') list.push(CAVEATS.coastal);
     if (answers.terrain === 'plateau' && soilType === 'Black (Regur)') list.push(CAVEATS.plateauBlack);
     if (answers.terrain === 'plain') list.push(CAVEATS.plainRainfall);
+    list.push(CAVEATS.organicCarbon);
     list.push(CAVEATS.crops);
     return list;
 }
@@ -323,6 +364,9 @@ function predictSoil(answers) {
     const eScore = erosionScore(answers);
     const eClass = erosionClass(eScore);
 
+    const cScore = carbonScore(answers);
+    const cClass = carbonClass(cScore);
+
     const water = slope === 'steep' ? WATER_STEEP_OVERRIDE : WATER_BY_CLASS[soilType];
 
     const recommendedCrops = CROPS_BY_CLASS[soilType];
@@ -347,6 +391,15 @@ function predictSoil(answers) {
         erosionRisk: eClass.en,
         erosionRiskHi: eClass.hi,
         erosionScore: eScore,
+        organicCarbon: {
+            scale: 'screening class on the Soil Health Card organic-carbon scale (% OC); not a measured value',
+            class: cClass.en,
+            classHi: cClass.hi,
+            range: cClass.range,
+            min: cClass.min,
+            max: cClass.max,
+            score: cScore
+        },
         waterRetention: water.en,
         waterRetentionHi: water.hi,
         recommendedCrops: recommendedCrops.map(c => c.en),
@@ -363,6 +416,8 @@ module.exports = {
     erosionClass,
     erosionScore,
     npkIndices,
+    carbonScore,
+    carbonClass,
     RULES_VERSION,
     INPUT_DOMAIN,
     INPUT_THRESHOLDS,
@@ -375,6 +430,9 @@ module.exports = {
     NUTRIENT_CUTOFFS,
     EROSION_POINTS,
     EROSION_CUTOFFS,
+    CARBON_POINTS,
+    CARBON_CUTOFFS,
+    CARBON_CLASSES,
     WATER_BY_CLASS,
     WATER_STEEP_OVERRIDE,
     CROPS_BY_CLASS,

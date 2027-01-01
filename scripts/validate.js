@@ -10,6 +10,7 @@
  *   soil_group   one of the 8 SoilSense classes (e.g. from NBSS&LUP map or a soil scientist)
  *   ph           measured pH (1:2.5 soil:water)
  *   n_kg_ha, p_kg_ha, k_kg_ha   measured available N, P, K (kg/ha), as on the Soil Health Card
+ *   oc_pct       measured organic carbon (%, Walkley-Black), as on the Soil Health Card
  *   any other columns (id, district, state, lat, lon, source, ...) are carried through.
  * Do NOT include names, phone numbers, Aadhaar or other personal data.
  *
@@ -49,7 +50,7 @@ function parseCsv(text) {
     return rows.map(r => Object.fromEntries(header.map((h, i) => [h, (r[i] || '').trim()])));
 }
 
-const ALIASES = { 'n': 'n_kg_ha', 'p': 'p_kg_ha', 'k': 'k_kg_ha', 'nitrogen': 'n_kg_ha', 'phosphorus': 'p_kg_ha', 'potassium': 'k_kg_ha', 'soil_type': 'soil_group' };
+const ALIASES = { 'n': 'n_kg_ha', 'p': 'p_kg_ha', 'k': 'k_kg_ha', 'nitrogen': 'n_kg_ha', 'phosphorus': 'p_kg_ha', 'potassium': 'k_kg_ha', 'oc': 'oc_pct', 'organic_carbon': 'oc_pct', 'soil_type': 'soil_group' };
 const num = v => (v === undefined || v === '' ? null : Number(v));
 const pct = v => (v === null || v === undefined ? 'n/a' : (100 * v).toFixed(1) + '%');
 const f3 = v => (v === null || v === undefined ? 'n/a' : v.toFixed(3));
@@ -57,7 +58,7 @@ const f3 = v => (v === null || v === undefined ? 'n/a' : v.toFixed(3));
 function evaluate(records) {
     const classes = Object.keys(SOIL_CLASSES);
     const lmh = ['Low', 'Medium', 'High'];
-    const out = { rowsUsed: 0, rowsRejected: [], soil: [], ph: [], n: [], p: [], k: [], rows: [] };
+    const out = { rowsUsed: 0, rowsRejected: [], soil: [], ph: [], n: [], p: [], k: [], oc: [], rows: [] };
     records.forEach((raw, i) => {
         const r = {};
         for (const [k, v] of Object.entries(raw)) r[ALIASES[k] || k] = v;
@@ -68,7 +69,7 @@ function evaluate(records) {
         const pred = predictSoil(answers);
         out.rowsUsed++;
         const row = { ...raw, est_soil_group: pred.soilType, est_ph_min: pred.pH.min, est_ph_max: pred.pH.max,
-            est_n: pred.nutrients.nitrogenLabel.en, est_p: pred.nutrients.phosphorusLabel.en, est_k: pred.nutrients.potassiumLabel.en };
+            est_n: pred.nutrients.nitrogenLabel.en, est_p: pred.nutrients.phosphorusLabel.en, est_k: pred.nutrients.potassiumLabel.en, est_oc: pred.organicCarbon.class };
         if (r.soil_group) out.soil.push([r.soil_group, pred.soilType]);
         const ph = num(r.ph);
         if (ph !== null && Number.isFinite(ph)) {
@@ -77,7 +78,7 @@ function evaluate(records) {
             out.ph.push({ ph, inside, err: ph - mid, dist: inside ? 0 : Math.min(Math.abs(ph - pred.pH.min), Math.abs(ph - pred.pH.max)) });
             row.ph_inside_range = inside;
         }
-        for (const [key, field, lab] of [['n', 'n_kg_ha', 'est_n'], ['p', 'p_kg_ha', 'est_p'], ['k', 'k_kg_ha', 'est_k']]) {
+        for (const [key, field, lab] of [['n', 'n_kg_ha', 'est_n'], ['p', 'p_kg_ha', 'est_p'], ['k', 'k_kg_ha', 'est_k'], ['oc', 'oc_pct', 'est_oc']]) {
             const v = num(r[field]);
             if (v !== null && Number.isFinite(v)) {
                 const ref = rate3(v, SHC_LIMITS[field]);
@@ -98,7 +99,7 @@ function evaluate(records) {
             meanDistanceOutside: out.ph.reduce((a, x) => a + x.dist, 0) / out.ph.length
         } : null
     };
-    for (const key of ['n', 'p', 'k']) {
+    for (const key of ['n', 'p', 'k', 'oc']) {
         res[key] = out[key].length ? { classes: lmh, matrix: confusion(out[key], lmh), ...summarize(confusion(out[key], lmh), lmh, true) } : null;
     }
     return { res, rows: out.rows, rejected: out.rowsRejected };
@@ -121,7 +122,7 @@ function report(res, rejected) {
     if (res.ph) L.push('### pH', '', `n = ${res.ph.n}; measured pH inside the estimated range: ${pct(res.ph.insideRange)}; ` +
         `bias vs range midpoint ${res.ph.biasVsMidpoint.toFixed(2)}; MAE vs midpoint ${res.ph.maeVsMidpoint.toFixed(2)}; ` +
         `mean distance outside range ${res.ph.meanDistanceOutside.toFixed(2)} pH units`, '');
-    for (const [key, name] of [['n', 'Available N'], ['p', 'Available P'], ['k', 'Available K']]) {
+    for (const [key, name] of [['n', 'Available N'], ['p', 'Available P'], ['k', 'Available K'], ['oc', 'Organic carbon']]) {
         if (res[key]) L.push(matrixMd(`${name} class (measured, ICAR limits) vs SoilSense index class`, res[key]));
     }
     if (rejected.length) L.push('### Rejected rows', '', ...rejected.slice(0, 50).map(r => `- row ${r.row}: ${r.errors.join('; ')}`), '');

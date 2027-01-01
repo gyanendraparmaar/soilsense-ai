@@ -326,6 +326,31 @@ function renderResults(rawPrediction, rawGeminiAnalysis, geminiSuccess) {
           </div>
         </div>
 
+        <!-- Organic Carbon (screening class, SHC scale) -->
+        ${prediction.organicCarbon ? `
+        <div class="result-section">
+          <h3>🌿 Organic Carbon (OC) / जैविक कार्बन</h3>
+          <p class="index-note"><strong>Screening estimate from your answers, not a lab value. Shown on the Soil Health Card organic carbon scale.</strong><br><span class="hindi-text">यह आपके जवाबों से बना अनुमान है, लैब की माप नहीं। मृदा स्वास्थ्य कार्ड के जैविक कार्बन पैमाने पर दिखाया गया है।</span></p>
+          <div class="risk-badges">
+            <div class="risk-badge-card ${({ Low: 'high', Medium: 'medium', High: 'low' })[prediction.organicCarbon.class]}">
+              <span class="risk-icon">🌿</span>
+              <div>
+                <span class="risk-title">ORGANIC CARBON / जैविक कार्बन</span>
+                <span class="risk-value">${prediction.organicCarbon.class}</span>
+                <span class="risk-value-hi">${prediction.organicCarbon.classHi || ''}</span>
+              </div>
+            </div>
+            <div class="risk-badge-card ${({ Low: 'high', Medium: 'medium', High: 'low' })[prediction.organicCarbon.class]}">
+              <span class="risk-icon">📏</span>
+              <div>
+                <span class="risk-title">RANGE / सीमा (% OC)</span>
+                <span class="risk-value">${prediction.organicCarbon.range} %</span>
+                <span class="risk-value-hi">Low 0.0–0.5 · Medium 0.5–0.75 · High 0.75–1.0</span>
+              </div>
+            </div>
+          </div>
+        </div>` : ''}
+
         <!-- Risk Assessment -->
         <div class="result-section">
           <h3>⚠️ Risk / ज़मीन का जोखिम</h3>
@@ -556,6 +581,20 @@ function downloadReport() {
       y += 8;
     });
     y += 2;
+
+    // ====== ORGANIC CARBON ======
+    if (p.organicCarbon) {
+      sectionHeading('ORGANIC CARBON (OC) - SCREENING ESTIMATE, SHC SCALE');
+      checkPage(16);
+      const ocColor = p.organicCarbon.class === 'Low' ? [220, 38, 38] : p.organicCarbon.class === 'Medium' ? [202, 138, 4] : [22, 163, 74];
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(...ocColor);
+      doc.text(p.organicCarbon.class + '  (' + p.organicCarbon.range.replace('–', '-') + ' % OC)', margin + 3, y + 4);
+      y += 9;
+      bodyText('Scale: Low 0.0-0.5 %, Medium 0.5-0.75 %, High 0.75-1.0 %. This class is estimated from your answers; it is not a measured value. Get a Soil Health Card test for the real organic carbon.', [85, 85, 85], 8);
+      y += 2;
+    }
 
     // ====== RISK ======
     sectionHeading('RISK ASSESSMENT');
